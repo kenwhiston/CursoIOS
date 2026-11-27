@@ -4,40 +4,42 @@
 //
 //  ViewModel encargado de gestionar el estado reactivo de la calculadora,
 //  la lógica de entrada de botones, la vista previa en vivo y el historial.
+//  Usa `ObservableObject` y `@Published` para garantizar compatibilidad desde iOS 15 en adelante.
 //
 
+import Combine
 import Foundation
-import Observation
+#if canImport(UIKit)
+import UIKit
+#endif
 
-/// Controlador de estado observable (`@Observable`) que conecta la vista SwiftUI con el motor matemático.
-@Observable
-final class CalculatorViewModel {
+/// Controlador de estado observable (`ObservableObject`) que conecta la vista SwiftUI con el motor matemático.
+/// Se marca con `@MainActor` para garantizar que todas las actualizaciones de interfaz ocurran en el hilo principal.
+@MainActor
+final class CalculatorViewModel: ObservableObject {
 
-    // MARK: - Propiedades de Estado (Observadas por SwiftUI)
+    // MARK: - Propiedades de Estado (Publicadas para SwiftUI)
 
     /// Expresión matemática visible en la línea principal superior (ejemplo: "89+25").
-    var expression: String
+    @Published var expression: String
 
     /// Vista previa del resultado calculado en tiempo real (ejemplo: "114").
-    var previewResult: String
+    @Published var previewResult: String
 
     /// Mensaje de error puntual si ocurre una operación inválida (ejemplo: división entre cero).
-    var errorMessage: String?
+    @Published var errorMessage: String?
 
     /// Lista de operaciones pasadas ordenadas desde la más reciente.
-    var history: [CalculationHistoryItem] = []
+    @Published var history: [CalculationHistoryItem] = []
 
     /// Controla si la hoja modal del historial está visible.
-    var isHistoryPresented: Bool = false
+    @Published var isHistoryPresented: Bool = false
 
     /// Controla si la fila científica extra (`√`, `π`, `^`, `±`) está desplegada.
-    var isScientificExpanded: Bool = false
+    @Published var isScientificExpanded: Bool = false
 
     /// Preferencia de tema seleccionada por el usuario desde el menú superior derecho.
-    var selectedTheme: AppThemeOption = .system
-
-    /// Contador incremental usado para disparar respuesta háptica sutil al presionar botones.
-    var hapticTrigger: Int = 0
+    @Published var selectedTheme: AppThemeOption = .system
 
     // MARK: - Propiedades Privadas de Control
 
@@ -59,8 +61,8 @@ final class CalculatorViewModel {
 
     /// Punto de entrada único cuando el usuario pulsa cualquier botón del teclado.
     func handleTap(on button: CalculatorButton) {
-        // Incrementamos el contador para activar la vibración ligera de SwiftUI.
-        hapticTrigger += 1
+        // Generamos una respuesta táctil ligera compatible con todas las versiones de iOS.
+        triggerHapticFeedback()
 
         // Si había un error en pantalla y el usuario pulsa otro botón, limpiamos el estado de error.
         if errorMessage != nil {
@@ -110,6 +112,14 @@ final class CalculatorViewModel {
     }
 
     // MARK: - Lógica Privada de Edición de la Expresión
+
+    /// Produce una vibración háptica sutil usando UIKit (compatible desde iOS 10+).
+    private func triggerHapticFeedback() {
+        #if canImport(UIKit)
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
+        #endif
+    }
 
     /// Restablece por completo la expresión y el resultado preliminar (botón "AC").
     private func clearAll() {
@@ -189,7 +199,7 @@ final class CalculatorViewModel {
 
         // Si el último carácter ya es un operador binario, lo reemplazamos por el nuevo.
         if binaryOperators.contains(last) {
-            // Permitimos casos como "5×−2" o no sobreescribir el único signo negativo inicial con "×".
+            // Evitamos sobreescribir un signo negativo solitario al inicio con otro operador.
             if expression.count == 1 && last == "−" {
                 return
             }
@@ -199,7 +209,7 @@ final class CalculatorViewModel {
             return
         }
 
-        // Después de '(' solo se permite el signo negativo.
+        // Después de '(' o '√' solo se permite el signo negativo.
         if last == "(" || last == "√" {
             if symbol == "−" {
                 expression.append(symbol)

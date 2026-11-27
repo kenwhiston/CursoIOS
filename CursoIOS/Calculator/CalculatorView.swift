@@ -6,6 +6,7 @@
 //  Replica fielmente el diseño en Modo Claro y Modo Oscuro de la imagen de referencia:
 //  barra superior minimalista, pantalla con vista previa en vivo, botón desplegable
 //  y teclado de botones circulares en 5 filas x 4 columnas.
+//  Compatible con iOS 15.0 y versiones superiores.
 //
 
 import SwiftUI
@@ -15,15 +16,16 @@ struct CalculatorView: View {
 
     // MARK: - Propiedades
 
-    /// ViewModel propietario del estado de la calculadora.
-    @State private var viewModel: CalculatorViewModel
+    /// ViewModel propietario del estado de la calculadora (`@StateObject` compatible desde iOS 14+).
+    @StateObject private var viewModel: CalculatorViewModel
 
     /// Esquema de color actual del sistema o sobrescrito por `preferredColorScheme`.
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Inicializador que permite inyectar un `CalculatorViewModel` personalizado (ideal para Previews).
-    init(viewModel: CalculatorViewModel = CalculatorViewModel()) {
-        _viewModel = State(initialValue: viewModel)
+    /// Inicializador que permite pasar una expresión inicial (ideal para las `#Preview` de Xcode).
+    @MainActor
+    init(initialExpression: String = "") {
+        _viewModel = StateObject(wrappedValue: CalculatorViewModel(initialExpression: initialExpression))
     }
 
     /// Paleta de colores calculada dinámicamente según el modo claro u oscuro activo.
@@ -69,13 +71,10 @@ struct CalculatorView: View {
         }
         // Aplica el tema elegido por el usuario (Claro, Oscuro o Automático del sistema).
         .preferredColorScheme(viewModel.selectedTheme.colorScheme)
-        // Respuesta táctil (háptica) suave al presionar cualquier botón de la calculadora.
-        .sensoryFeedback(.impact(weight: .light), trigger: viewModel.hapticTrigger)
         // Hoja modal deslizable que muestra el historial de cálculos realizados.
         .sheet(isPresented: $viewModel.isHistoryPresented) {
             HistorySheetView(viewModel: viewModel, theme: theme)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+                .applySheetPresentationStyle()
         }
     }
 
@@ -139,25 +138,31 @@ struct CalculatorView: View {
     /// Área de visualización de la expresión ingresada y su resultado preliminar.
     private var displayArea: some View {
         VStack(alignment: .trailing, spacing: 10) {
-            // Scroll horizontal para que expresiones muy largas puedan desplazarse sin cortarse.
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    Text(viewModel.expression.isEmpty ? "0" : viewModel.expression)
-                        .font(.system(size: 64, weight: .regular, design: .default))
-                        .foregroundStyle(
-                            viewModel.expression.isEmpty ? theme.secondaryText : theme.primaryText
-                        )
-                        .lineLimit(1)
-                        .monospacedDigit()
-                        .id("expressionEnd")
-                }
-                // Alinea automáticamente a la derecha tanto expresiones cortas como largas.
-                .defaultScrollAnchor(.trailing)
-                .onChange(of: viewModel.expression) { _, _ in
-                    // Desplaza automáticamente hacia el último carácter escrito.
-                    proxy.scrollTo("expressionEnd", anchor: .trailing)
+            // GeometryReader + ScrollView horizontal: alinea expresiones cortas a la derecha
+            // y permite desplazar horizontalmente expresiones largas (compatible desde iOS 15+).
+            GeometryReader { geometry in
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            Text(viewModel.expression.isEmpty ? "0" : viewModel.expression)
+                                .font(.system(size: 64, weight: .regular, design: .default))
+                                .foregroundStyle(
+                                    viewModel.expression.isEmpty ? theme.secondaryText : theme.primaryText
+                                )
+                                .lineLimit(1)
+                                .monospacedDigit()
+                                .id("expressionEnd")
+                        }
+                        .frame(minWidth: geometry.size.width, alignment: .trailing)
+                    }
+                    .onExpressionChange(of: viewModel.expression) {
+                        // Desplaza automáticamente hacia el último carácter escrito.
+                        proxy.scrollTo("expressionEnd", anchor: .trailing)
+                    }
                 }
             }
+            .frame(height: 78)
 
             // Línea inferior: muestra el resultado en tiempo real (ej. "114") o un mensaje de error.
             Group {
@@ -325,57 +330,112 @@ private struct CalculatorPressButtonStyle: ButtonStyle {
 
 /// Vista presentada al tocar el ícono de reloj superior izquierdo.
 private struct HistorySheetView: View {
-    let viewModel: CalculatorViewModel
+    @ObservedObject var viewModel: CalculatorViewModel
     let theme: CalculatorTheme
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if viewModel.history.isEmpty {
-                    // Estado vacío nativo de SwiftUI.
-                    ContentUnavailableView(
-                        "Sin historial",
-                        systemImage: "clock.arrow.circlepath",
-                        description: Text("Las operaciones que calcules con '=' aparecerán aquí.")
-                    )
-                } else {
-                    List(viewModel.history) { item in
-                        Button {
-                            viewModel.selectHistoryItem(item)
-                        } label: {
-                            VStack(alignment: .trailing, spacing: 4) {
-                                Text(item.expression)
-                                    .font(.title3)
-                                    .foregroundStyle(theme.secondaryText)
-                                Text("= \(item.result)")
-                                    .font(.title2.weight(.medium))
-                                    .foregroundStyle(theme.primaryText)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.vertical, 4)
+        // Usamos NavigationStack en iOS 16+ y NavigationView como respaldo en iOS 15.
+        if #available(iOS 16.0, *) {
+            NavigationStack {
+                historyContent
+            }
+        } else {
+            NavigationView {
+                historyContent
+            }
+            .navigationViewStyle(.stack)
+        }
+    }
+
+    /// Contenido reutilizable de la pantalla de historial.
+    private var historyContent: some View {
+        Group {
+            if viewModel.history.isEmpty {
+                // Estado vacío compatible con todas las versiones desde iOS 15+.
+                VStack(spacing: 12) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 44, weight: .light))
+                        .foregroundStyle(theme.secondaryText)
+
+                    Text("Sin historial")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(theme.primaryText)
+
+                    Text("Las operaciones que calcules con '=' aparecerán aquí.")
+                        .font(.subheadline)
+                        .foregroundStyle(theme.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(viewModel.history) { item in
+                    Button {
+                        viewModel.selectHistoryItem(item)
+                    } label: {
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(item.expression)
+                                .font(.title3)
+                                .foregroundStyle(theme.secondaryText)
+                            Text("= \(item.result)")
+                                .font(.title2.weight(.medium))
+                                .foregroundStyle(theme.primaryText)
                         }
-                        .listRowBackground(theme.background)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.vertical, 4)
                     }
-                    .listStyle(.plain)
+                    .listRowBackground(theme.background)
+                }
+                .listStyle(.plain)
+            }
+        }
+        .background(theme.background)
+        .navigationTitle("Historial")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !viewModel.history.isEmpty {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button("Limpiar", role: .destructive) {
+                        viewModel.clearHistory()
+                    }
                 }
             }
-            .background(theme.background)
-            .navigationTitle("Historial")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if !viewModel.history.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Limpiar", role: .destructive) {
-                            viewModel.clearHistory()
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Cerrar") {
-                        viewModel.isHistoryPresented = false
-                    }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button("Cerrar") {
+                    viewModel.isHistoryPresented = false
                 }
             }
+        }
+    }
+}
+
+// MARK: - Helpers de Compatibilidad de Versiones de iOS
+
+private extension View {
+    /// Observa cambios de valor usando la API moderna en iOS 17+ y la API clásica en iOS 15–16
+    /// para compilar sin errores ni advertencias de obsolescencia.
+    @ViewBuilder
+    func onExpressionChange<V: Equatable>(of value: V, perform action: @escaping () -> Void) -> some View {
+        if #available(iOS 17.0, *) {
+            self.onChange(of: value) { _, _ in
+                action()
+            }
+        } else {
+            self.onChange(of: value) { _ in
+                action()
+            }
+        }
+    }
+
+    /// Aplica alturas intermedias (`presentationDetents`) cuando el dispositivo corre iOS 16 o superior.
+    @ViewBuilder
+    func applySheetPresentationStyle() -> some View {
+        if #available(iOS 16.0, *) {
+            self
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        } else {
+            self
         }
     }
 }
@@ -383,11 +443,11 @@ private struct HistorySheetView: View {
 // MARK: - Previews de Xcode (Modo Claro y Modo Oscuro como la imagen)
 
 #Preview("Modo Claro (89+25)") {
-    CalculatorView(viewModel: CalculatorViewModel(initialExpression: "89+25"))
+    CalculatorView(initialExpression: "89+25")
         .preferredColorScheme(.light)
 }
 
 #Preview("Modo Oscuro (89+25)") {
-    CalculatorView(viewModel: CalculatorViewModel(initialExpression: "89+25"))
+    CalculatorView(initialExpression: "89+25")
         .preferredColorScheme(.dark)
 }
