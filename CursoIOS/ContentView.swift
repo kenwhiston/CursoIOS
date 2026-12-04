@@ -52,6 +52,18 @@ struct ContentView: View {
                         // Detalle del Pokémon con transición zoom conectada a la tarjeta tocada.
                         PokemonDetailView(pokemon: pokemon)
                             .applyZoomNavigationTransition(sourceID: pokemon.id, in: pokemonZoomNamespace)
+
+                    case .cameraDemo:
+                        // Demostración de cámara nativa, galería PhotosUI, simulador y filtros CoreImage.
+                        CameraDemoView()
+
+                    case .sensorsDemo:
+                        // Demostración de sensores del dispositivo (orientación, shake, CoreMotion, energía y red).
+                        DeviceSensorsView()
+
+                    case .mapsDemo:
+                        // Demostración de MapKit y CoreLocation con seguimiento GPS, ruta y puntos de interés.
+                        MapsGPSView()
                     }
                 }
         }

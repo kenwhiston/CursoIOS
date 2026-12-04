@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<dict/>
+<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>CursoIOS necesita acceso a la cámara para tomar fotografías en el módulo de demostración de cámara.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>CursoIOS utiliza tu ubicación GPS para mostrarte en el mapa, calcular distancias y registrar tu recorrido.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>CursoIOS lee los sensores de movimiento del dispositivo para mostrar acelerómetro, giroscopio y nivel de burbuja.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>CursoIOS necesita permiso para guardar las fotografías editadas en tu galería de Fotos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>CursoIOS necesita acceso a tu galería para seleccionar y aplicar filtros a tus fotografías.</string>
+</dict>
 </plist>

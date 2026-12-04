@@ -73,6 +73,48 @@ struct HomeView: View {
             ],
             route: .pokemonList,
             showsPokeballWatermark: true
+        ),
+        HomeFeatureItem(
+            id: "camera",
+            moduleTag: "MÓDULO 03",
+            title: "Demo de Cámara",
+            subtitle: "Captura con cámara nativa o simulada, selector PhotosUI, filtros CoreImage en vivo y guardado en galería.",
+            highlights: ["AVFoundation", "PhotosUI", "CoreImage"],
+            iconName: "camera.fill",
+            gradientColors: [
+                Color(red: 0.08, green: 0.56, blue: 0.64),
+                Color(red: 0.06, green: 0.36, blue: 0.54)
+            ],
+            route: .cameraDemo,
+            showsPokeballWatermark: false
+        ),
+        HomeFeatureItem(
+            id: "sensors",
+            moduleTag: "MÓDULO 04",
+            title: "Sensores del Dispositivo",
+            subtitle: "Orientación en vivo, detector de agitado (Shake), nivel de burbuja CoreMotion, batería, brillo y red.",
+            highlights: ["CoreMotion", "Shake & Rotación", "Simulador"],
+            iconName: "gyroscope",
+            gradientColors: [
+                Color(red: 0.46, green: 0.24, blue: 0.78),
+                Color(red: 0.28, green: 0.16, blue: 0.58)
+            ],
+            route: .sensorsDemo,
+            showsPokeballWatermark: false
+        ),
+        HomeFeatureItem(
+            id: "maps",
+            moduleTag: "MÓDULO 05",
+            title: "Mapas y GPS",
+            subtitle: "Ubicación en tiempo real con CoreLocation, trazado de recorrido, geocodificación inversa y distancias.",
+            highlights: ["MapKit", "CoreLocation", "Rutas GPS"],
+            iconName: "map.fill",
+            gradientColors: [
+                Color(red: 0.14, green: 0.62, blue: 0.38),
+                Color(red: 0.08, green: 0.42, blue: 0.32)
+            ],
+            route: .mapsDemo,
+            showsPokeballWatermark: false
         )
     ]
 
@@ -200,7 +242,7 @@ struct HomeView: View {
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.primary)
 
-                Text("Selecciona un módulo para explorar navegación, API REST y animaciones.")
+                Text("Selecciona un módulo para explorar UI, API REST, cámara, sensores y mapas GPS.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -225,7 +267,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Arquitectura declarativa")
                     .font(.subheadline.weight(.semibold))
-                Text("Este proyecto combina NavigationStack tipado, MVVM, consumo asíncrono de PokéAPI, persistencia offline con Core Data y animaciones nativas en SwiftUI.")
+                Text("Este proyecto combina NavigationStack tipado, MVVM, consumo asíncrono de PokéAPI, Core Data offline, Cámara, Sensores del dispositivo y MapKit con GPS.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -263,7 +305,7 @@ private struct HomeFeatureCardView: View {
                     .rotationEffect(.degrees(-18))
                     .offset(x: 34, y: 34)
             } else {
-                Image(systemName: "plus.forwardslash.minus")
+                Image(systemName: feature.iconName)
                     .font(.system(size: 112, weight: .bold))
                     .foregroundStyle(.white.opacity(0.14))
                     .rotationEffect(.degrees(-12))

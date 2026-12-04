@@ -28,4 +28,13 @@ enum AppRoute: Hashable {
     /// Lleva como valor asociado el `PokemonListItem` para mostrar nombre, número e imagen
     /// inmediatamente mientras se descargan los detalles completos desde la API.
     case pokemonDetail(PokemonListItem)
+
+    /// Abre el módulo de demostración de Cámara, Galería (`PhotosPicker`) y filtros `CoreImage`.
+    case cameraDemo
+
+    /// Abre el módulo de Sensores del Dispositivo (orientación, shake, CoreMotion, energía y red).
+    case sensorsDemo
+
+    /// Abre el módulo interactivo de Mapas (`MapKit`) y GPS (`CoreLocation`).
+    case mapsDemo
 }
